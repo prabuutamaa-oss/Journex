@@ -16,58 +16,95 @@ $('#masuk').onclick=login(A.signInWithEmailAndPassword);
 $('#daftar').onclick=login(A.createUserWithEmailAndPassword);
 $('#lupa').onclick=()=>A.sendPasswordResetEmail(auth,$('#email').value).then(()=>say('Cek email untuk reset password.'),e=>say('Isi email yang benar ('+e.code+')'));
 $('#google').onclick=()=>A.signInWithPopup(auth,new A.GoogleAuthProvider()).catch(e=>say('Gagal masuk dengan Google ('+e.code+')'));
-$('#keluar').onclick=()=>A.signOut(auth);
-A.onAuthStateChanged(auth,u=>{stop.forEach(f=>f());stop=[];trades=[];all=[];accs={};legacy=0;aktif='main';hari='';$('#panel').hidden=true;modal=0;editId=null;$('#form').reset();$('#pass').value='';
+A.onAuthStateChanged(auth,u=>{stop.forEach(f=>f());stop=[];trades=[];all=[];accs={};legacy=0;aktif='main';hari='';$('#panel').close();modal=0;editId=null;$('#form').reset();$('#pass').value='';
  $('#auth').hidden=!!u;$('#app').hidden=!u;if(!u)return render();uid=u.uid;go('home');
  stop=[F.onSnapshot(col(),s=>{all=s.docs.map(d=>({...d.data(),id:d.id})).sort((a,b)=>b.date.localeCompare(a.date));render()},fail),
   F.onSnapshot(F.doc(db,'users',uid),d=>{legacy=d.data()?.modal||0;render()},fail),
   F.onSnapshot(F.collection(db,'users',uid,'accounts'),s=>{accs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));render()},fail)];});
-function go(p){document.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==p);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===p));scrollTo(0,0)}
+let cur='home',kat='',mine=[];
+function show(p){cur=p;const [sec,k]=p.split(':');kat=k||'';document.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==sec);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===sec));$('#back').hidden=p==='home';ana();scrollTo(0,0)}
+function go(p){if(p!==cur)history.pushState({p},'');show(p)}
+onpopstate=e=>{$('#panel').close();show(e.state?.p||'home')};
+$('#back').onclick=()=>history.state?history.back():show('home');
 document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>go(b.dataset.go));
 const sum=a=>a.reduce((s,t)=>s+t.pl,0);
+const ids=()=>{const a=[...new Set(['main',...Object.keys(accs)])].filter(i=>!accs[i]?.deleted);return a.length?a:['main']};
+const info1=i=>({name:'Utama',currency:'USD',modal:i==='main'?legacy:0,...accs[i]});
+const rate1=a=>a.length?(a.filter(t=>t.pl>0).length/a.length*100).toFixed(1)+'%':'-';
+const group=(a,key)=>{const g={};a.forEach(t=>(g[key(t)||'-']??=[]).push(t));return Object.entries(g).sort((x,y)=>sum(y[1])-sum(x[1]))};
+const KAT={pair:['Per pair',t=>t.pair],sesi:['Per sesi',t=>t.sesi],setup:['Per setup',t=>t.setup],emosi:['Per emosi',t=>t.mood],bulan:['Per bulan',t=>t.date.slice(0,7)]};
+function ana(){if(!KAT[kat]){const best=group(trades.filter(t=>t.sesi),t=>t.sesi)[0];
+ $('#ana').innerHTML=(best&&sum(best[1])>0?`<div class="card hero">Sesi paling cuan<b>${esc(best[0])}</b>${usd(sum(best[1]))}</div>`:'')+Object.entries(KAT).map(([k,v])=>`<button class="alt wide" data-kat="${k}">${v[0]} ›</button>`).join('');return}
+ $('#ana').innerHTML=`<h1>${KAT[kat][0]}</h1>`+(group(trades,KAT[kat][1]).map(([k,a])=>{const n=sum(a);return `<div class="card"><div class="row"><b>${esc(k)}</b><b class="${cls(n)}">${usd(n)}</b></div><small>${a.length} trade, menang ${a.filter(t=>t.pl>0).length}, kalah ${a.filter(t=>t.pl<0).length}, win rate ${rate1(a)}<br>Rata-rata ${usd(n/a.length)}, terbaik ${usd(Math.max(...a.map(t=>t.pl)))}, terburuk ${usd(Math.min(...a.map(t=>t.pl)))}</small></div>`}).join('')||'<p>Belum ada data.</p>')}
+$('#ana').onclick=e=>{const k=e.target.dataset.kat;if(k)go('stat:'+k)};
 function render(){
- trades=all.filter(t=>(t.acc||'main')===aktif);const a=akun();modal=a.modal||0;$('#modal').value=modal||'';
- const ids=[...new Set(['main',...Object.keys(accs)])];$('#akun').innerHTML=ids.map(i=>{const x={name:'Utama',currency:'USD',...accs[i]};return `<option value="${esc(i)}" ${i===aktif?'selected':''}>${esc(x.name)} (${esc(x.currency)})</option>`}).join('');
- $('#who').innerHTML=`<b>${esc(auth.currentUser?.displayName||'Pengguna Journex')}</b><br>${esc(auth.currentUser?.email)}<br>Akun aktif: ${esc(a.name)}, ${esc(a.currency)}<br>Saldo: ${fmt(modal+sum(trades))}<br>Jumlah akun: ${ids.length}`;
- const net=sum(trades),win=trades.filter(t=>t.pl>0),loss=trades.filter(t=>t.pl<0),gl=-sum(loss);
+ if(!ids().includes(aktif))aktif=ids()[0];const a=akun();modal=a.modal||0;$('#modal').value=modal||'';
+ mine=all.filter(t=>(t.acc||'main')===aktif);trades=mine.filter(t=>t.pl!=null);
+ $('#akunNama').textContent=`${a.name} (${a.currency})`;['maxRisk','maxDaily','maxTrades','aturan'].forEach((k,i)=>$('#r'+(i+1)).value=a[k]||'');
+ const net=sum(trades),win=trades.filter(t=>t.pl>0),gl=-sum(trades.filter(t=>t.pl<0));
  let eq=modal,peak=modal,dd=0;const pts=[eq];[...trades].reverse().forEach(t=>{eq+=t.pl;pts.push(eq);peak=Math.max(peak,eq);dd=Math.max(dd,peak-eq)});
  const lo=Math.min(...pts),r=Math.max(...pts)-lo||1,line=pts.map((v,i)=>`${i/(pts.length-1||1)*300},${110-(v-lo)/r*100}`).join(' ');
- const rs=trades.filter(t=>t.risk>0),box=(l,v)=>`<div class="card"><small>${l}</small><br><b>${v}</b></div>`;
+ const rs=trades.filter(t=>t.risk>0),box=(l,v)=>`<div class="card"><small>${l}</small><br><b>${v}</b></div>`,now=new Date().toLocaleDateString('sv'),td=sum(trades.filter(t=>t.date===now));
  $('#stats').innerHTML=`<div class="card hero">Saldo<b>${fmt(modal+net)}</b><span class="${cls(net)}">${usd(net)}</span></div>
  <div class="card"><small>Grafik ekuitas</small><svg viewBox="0 0 300 120" preserveAspectRatio="none"><polyline points="${line}" fill="none" stroke="#5B8DEF" stroke-width="3"/></svg></div>
- <div class="grid">${box('Win rate',trades.length?(win.length/trades.length*100).toFixed(1)+'%':'-')}${box('Profit factor',gl?(sum(win)/gl).toFixed(2):'-')}${box('Jumlah trade',trades.length)}${box('Rata-rata R',rs.length?(rs.reduce((s,t)=>s+t.pl/t.risk,0)/rs.length).toFixed(2):'-')}${box('Drawdown terbesar',fmt(dd))}${box('Bulan ini',usd(sum(trades.filter(t=>t.date.startsWith(new Date().toLocaleDateString('sv').slice(0,7))))))}</div>`;
- const group=(title,key)=>{const g={};trades.forEach(t=>(g[key(t)||'-']??=[]).push(t));return `<div class="card"><b>${title}</b>${Object.entries(g).map(([k,a])=>`<div class="row"><span>${esc(k)} <small>${a.length} trade</small></span><span class="${cls(sum(a))}">${usd(sum(a))}</span></div>`).join('')||'<p>Belum ada data.</p>'}</div>`};
- $('#ana').innerHTML=group('Per pair',t=>t.pair)+group('Per setup',t=>t.setup)+group('Per emosi',t=>t.mood)+group('Per bulan',t=>t.date.slice(0,7));
- list();kal();lot();}
+ <div class="grid">${box('Win rate',rate1(trades))}${box('Profit factor',gl?(sum(win)/gl).toFixed(2):'-')}${box('Trade selesai',trades.length)}${box('On Progress',mine.length-trades.length)}${box('Rata-rata R',rs.length?(rs.reduce((s,t)=>s+t.pl/t.risk,0)/rs.length).toFixed(2):'-')}${box('Drawdown terbesar',fmt(dd))}${box('Hari ini',usd(td))}${box('Bulan ini',usd(sum(trades.filter(t=>t.date.startsWith(now.slice(0,7))))))}</div>`+
+ (a.maxDaily&&td<0&&-td>=(modal+net-td)*a.maxDaily/100?'<div class="card down"><b>Batas rugi harian tercapai. Berhenti trading hari ini.</b></div>':'')+(a.aturan?`<div class="card"><b>Aturan gue</b><p style="white-space:pre-line">${esc(a.aturan)}</p></div>`:'');
+ ana();list();kal();lot();}
+function cocok(t){if(!$('#kal').hidden)return hari?t.date===hari:t.date.startsWith(bulan);
+ const m=$('#ft').value,a=$('#f1').value,b=$('#f2').value;if(m==='open')return t.pl==null;if(m==='range')return (!a||t.date>=a)&&(!b||t.date<=b);return m==='all'||t.date.startsWith(a)}
 function list(){const q=$('#cari').value.toLowerCase();
- $('#list').innerHTML=trades.filter(t=>`${t.pair} ${t.setup} ${t.note}`.toLowerCase().includes(q)&&(!hari||$('#kal').hidden||t.date===hari)).map(t=>`<div class="card"><div class="row"><b>${esc(t.pair)} ${esc(t.side)} ${esc(t.lot)}</b><b class="${cls(t.pl)}">${usd(t.pl)}</b></div><small>${esc(t.date)}, ${esc(t.setup||'tanpa setup')}, ${esc(t.mood)}</small><br><small>Entry ${esc(t.entry||'-')}, SL ${esc(t.sl||'-')}, TP ${esc(t.tp||'-')}</small><p>${esc(t.note)}</p>${/^https?:/.test(t.shot)?`<a href="${esc(t.shot)}" target="_blank" rel="noopener">Lihat chart</a><br>`:''}<button class="alt" data-edit="${esc(t.id)}">Ubah</button> <button class="del" data-del="${esc(t.id)}">Hapus</button></div>`).join('')||'<p>Belum ada trade. Tekan "+ Catat" untuk mulai.</p>'}
+ $('#list').innerHTML=mine.filter(t=>`${t.pair} ${t.setup} ${t.note}`.toLowerCase().includes(q)&&cocok(t)).map(t=>`<div class="card"><div class="row"><b>${esc(t.pair)} ${esc(t.side)} ${esc(t.lot)}</b>${t.pl==null?'<span class="tag">On Progress</span>':`<b class="${cls(t.pl)}">${usd(t.pl)}</b>`}</div><small>${esc(t.date)}, ${esc(t.sesi||'tanpa sesi')}, ${esc(t.setup||'tanpa setup')}, ${esc(t.mood)}<br>Entry ${esc(t.entry||'-')}, SL ${esc(t.sl||'-')}, TP ${esc(t.tp||'-')}</small><p>${esc(t.note)}</p>${/^https?:/.test(t.shot)?`<a href="${esc(t.shot)}" target="_blank" rel="noopener">Lihat chart</a><br>`:''}<button class="alt" data-edit="${esc(t.id)}">${t.pl==null?'Isi hasil / ubah':'Ubah'}</button> <button class="del" data-del="${esc(t.id)}">Hapus</button></div>`).join('')||'<p>Tidak ada trade.</p>'}
 $('#cari').oninput=list;
+$('#ft').onchange=()=>{const m=$('#ft').value,f=$('#f1');f.type={date:'date',month:'month',year:'number',range:'date'}[m]||'text';f.value=$('#f2').value='';f.placeholder=m==='year'?'2026':'';$('#f1L').hidden=m==='all'||m==='open';$('#f2L').hidden=m!=='range';list()};
+$('#f1').oninput=$('#f2').oninput=list;
 $('#list').onclick=e=>{const {edit,del}=e.target.dataset;if(del&&confirm('Hapus trade ini?'))F.deleteDoc(ref(del)).catch(fail);
- if(edit){const t=trades.find(x=>x.id===edit);$('#form').reset();for(const el of $('#form').elements)if(el.name)el.value=t[el.name]??'';editId=edit;go('add')}};
-const clean=o=>{const t={};for(const k of 'acc date pair side lot entry exit sl tp risk pl setup mood shot note'.split(' '))t[k]=String(o[k]??'').slice(0,2000);t.pair=t.pair.toUpperCase().trim();for(const k of ['pl','risk'])t[k]=Number(t[k])||0;return t};
-$('#form').onsubmit=e=>{e.preventDefault();F.setDoc(editId?ref(editId):F.doc(col()),clean({...Object.fromEntries(new FormData(e.target)),acc:aktif})).catch(fail);e.target.reset();go('list')};
-$('#form').onreset=()=>{editId=null;setTimeout(()=>{if(!editId)today();$('#hit').textContent='';kursLabel()})};
-const today=()=>$('#form').date.value=new Date().toLocaleDateString('sv');today();
-$('#simpanModal').onclick=()=>{F.setDoc(F.doc(db,'users',uid,'accounts',aktif),{name:akun().name,currency:akun().currency,modal:Number($('#modal').value)||0}).catch(fail);alert('Modal disimpan')};
-function lot(){const d=+$('#pip').value*+$('#pv').value;$('#lot').textContent=d>0?'Lot disarankan: '+(Math.floor((modal+sum(trades))*$('#rp').value/100/d*100)/100).toFixed(2):'Isi modal dan stop loss.'}
-['rp','pip','pv'].forEach(i=>$('#'+i).oninput=lot);
+ if(edit){const t=all.find(x=>x.id===edit);$('#form').reset();for(const el of $('#form').elements)if(el.name&&t[el.name]!=null)el.value=t[el.name];editId=edit;go('add')}};
+const clean=o=>{const t={};for(const k of 'acc sesi date pair side lot entry exit sl tp risk pl sesi setup mood shot note'.split(' '))t[k]=String(o[k]??'').slice(0,2000);t.pair=t.pair.toUpperCase().trim();t.risk=Number(t.risk)||0;t.pl=t.pl===''?null:Number(t.pl)||0;return t};
+$('#form').onsubmit=e=>{e.preventDefault();const t=clean({...Object.fromEntries(new FormData(e.target)),acc:aktif}),a=akun(),bal=modal+sum(trades),day=mine.filter(x=>x.date===t.date&&x.id!==editId),loss=-day.reduce((s,x)=>s+(x.pl||0),0),w=[];
+ if(a.maxRisk&&t.risk>bal*a.maxRisk/100)w.push('risiko per trade');if(a.maxDaily&&loss>0&&loss>=bal*a.maxDaily/100)w.push('batas rugi harian');if(a.maxTrades&&day.length>=a.maxTrades)w.push('jumlah trade per hari');
+ if(w.length&&!confirm('Melanggar aturan: '+w.join(', ')+'. Tetap simpan?'))return;
+ F.setDoc(editId?ref(editId):F.doc(col()),t).catch(fail);e.target.reset();go('list')};
+$('#form').onreset=()=>{editId=null;setTimeout(()=>{if(!editId){today();const u=new Date().getUTCHours();$('#form').sesi.value=u<7?'Asia':u<12?'London':u<16?'Overlap London-NY':u<21?'New York':'Sydney'}$('#hit').textContent='';kursLabel()})};
+const today=()=>$('#form').date.value=new Date().toLocaleDateString('sv');today();$('#form').reset();
+const simpan=(id,data)=>F.setDoc(F.doc(db,'users',uid,'accounts',id),data,{merge:true}).catch(fail);
+$('#simpanModal').onclick=()=>{simpan(aktif,{...info1(aktif),modal:+$('#modal').value||0});alert('Modal disimpan')};
+$('#simpanRule').onclick=()=>{simpan(aktif,{...info1(aktif),maxRisk:+$('#r1').value||0,maxDaily:+$('#r2').value||0,maxTrades:+$('#r3').value||0,aturan:$('#r4').value});alert('Aturan disimpan')};
+const kon=p=>p.length<6?0:p.startsWith('XAU')?100:p.startsWith('XAG')?5000:p.startsWith('BTC')?1:100000;
+const pipOf=p=>p.startsWith('XAU')?.1:p.startsWith('XAG')?.01:p.startsWith('BTC')?1:p.slice(3,6)==='JPY'?.01:.0001;
+function lot(){const p=$('#lp').value.toUpperCase().replace(/[^A-Z]/g,''),c=akun().currency,acc=c==='USC'?'USD':c,q=p.slice(3,6),need=p.length>=6&&q!==acc;$('#lkL').hidden=!need;$('#lkL').firstChild.textContent=`Kurs 1 ${q} = ? ${acc}`;
+ const v=pipOf(p)*kon(p)*(need?+$('#lk').value:1)*(c==='USC'?100:1),d=+$('#pip').value*v;
+ $('#lot').textContent=d>0?'Lot disarankan: '+(Math.floor((modal+sum(trades))*$('#rp').value/100/d*100)/100).toFixed(2)+` (nilai pip ${fmt(v)} per lot)`:'Isi pair, stop loss, dan kurs bila diminta.'}
+['lp','rp','pip','lk'].forEach(i=>$('#'+i).oninput=lot);
 function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
-$('#backup').onclick=()=>save('backup-jurnal.json',JSON.stringify(trades));
-$('#csv').onclick=()=>{const k='date pair side lot entry exit sl tp risk pl setup mood shot note'.split(' ');save('jurnal.csv',[k,...trades.map(t=>k.map(x=>/^[=+@]/.test(t[x])?"'"+t[x]:t[x]))].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n'))};
+$('#backup').onclick=()=>save('backup-jurnal.json',JSON.stringify(mine));
+$('#csv').onclick=()=>{const k='date pair side lot entry exit sl tp risk pl setup mood shot note'.split(' ');save('jurnal.csv',[k,...mine.map(t=>k.map(x=>/^[=+@]/.test(t[x])?"'"+t[x]:t[x]))].map(r=>r.map(v=>`"${String(v??'').replace(/"/g,'""')}"`).join(',')).join('\n'))};
 $('#imp').onchange=async e=>{try{const a=JSON.parse(await e.target.files[0].text());a.forEach(o=>F.setDoc(o.id?ref(String(o.id)):F.doc(col()),clean({...o,acc:aktif})).catch(fail));alert(a.length+' trade dipulihkan')}catch{alert('File backup tidak valid')}e.target.value=''};
 
 function kal(){const [y,m]=bulan.split('-').map(Number),off=(new Date(y,m-1,1).getDay()+6)%7;let h='';
- for(let i=0;i<off;i++)h+='<span></span>';
- for(let d=1;d<=new Date(y,m,0).getDate();d++){const k=bulan+'-'+String(d).padStart(2,'0'),a=trades.filter(t=>t.date===k),n=sum(a);
+ for(let i=0;i<off;i++)h+='<span></span>';const days=[];
+ for(let d=1;d<=new Date(y,m,0).getDate();d++){const k=bulan+'-'+String(d).padStart(2,'0'),a=trades.filter(t=>t.date===k),n=sum(a);if(a.length)days.push(n);
   h+=`<button class="${cls(n)}" data-day="${k}" ${k===hari?'style="outline:2px solid #0A5FE0"':''}>${d}<br>${a.length?new Intl.NumberFormat('id-ID',{notation:'compact',signDisplay:'exceptZero'}).format(n):''}</button>`}
  const mt=trades.filter(t=>t.date.startsWith(bulan));
- $('#kal').innerHTML=`<div class="row"><button class="alt" data-m="-1" aria-label="Bulan sebelumnya">‹</button><b>${new Date(y,m-1).toLocaleDateString('id-ID',{month:'long',year:'numeric'})}</b><button class="alt" data-m="1" aria-label="Bulan berikutnya">›</button></div><p class="${cls(sum(mt))}">${usd(sum(mt))}, ${mt.length} trade</p><div class="cal">${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d=>`<span>${d}</span>`).join('')}${h}</div>`}
+ $('#kal').innerHTML=`<div class="row"><button class="alt" data-m="-1">‹</button><input type="month" id="bln" value="${bulan}" aria-label="Pilih bulan dan tahun" style="margin:0"><button class="alt" data-m="1">›</button></div>
+ <p><b class="${cls(sum(mt))}">${usd(sum(mt))}</b>, ${mt.length} trade, win rate ${rate1(mt)}<br><small>Hari profit ${days.filter(n=>n>0).length}, hari loss ${days.filter(n=>n<0).length}, hari terbaik ${days.length?usd(Math.max(...days)):'-'}, terburuk ${days.length?usd(Math.min(...days)):'-'}</small></p>
+ <div class="cal">${['Sen','Sel','Rab','Kam','Jum','Sab','Min'].map(d=>`<span>${d}</span>`).join('')}${h}</div>`}
 $('#kal').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.m){const [y,m]=bulan.split('-').map(Number);bulan=new Date(y,m-1+ +b.dataset.m,1).toLocaleDateString('sv').slice(0,7);hari=''}else hari=hari===b.dataset.day?'':b.dataset.day;kal();list()};
+$('#kal').onchange=e=>{if(e.target.value){bulan=e.target.value;hari='';kal();list()}};
 $('#mode').onclick=()=>{const k=$('#kal');k.hidden=!k.hidden;hari='';$('#mode').textContent=k.hidden?'Tampilan kalender':'Tampilan daftar';kal();list()};
-$('#info').onclick=()=>$('#panel').hidden=!$('#panel').hidden;
-$('#akun').onchange=e=>{aktif=e.target.value;hari='';$('#form').reset();render()};
-$('#buat').onclick=()=>{const name=$('#an').value.trim();if(!name)return alert('Isi nama akun');const r=F.doc(F.collection(db,'users',uid,'accounts'));
- aktif=r.id;F.setDoc(r,{name,currency:$('#ac').value,modal:+$('#am').value||0}).catch(fail);$('#an').value=$('#am').value='';$('#panel').hidden=true;$('#form').reset();render()};
+let ubah='';
+function dlg(v,id=''){ubah=id;const a=akun(),x=id?info1(id):{},P=$('#panel'),kembali=v==='info'?'<button class="alt" data-x="close">← Tutup</button>':'<button class="alt" data-x="info">← Kembali</button>';
+ let h='';if(v==='info')h=`<h1>Informasi akun</h1><p><b>${esc(auth.currentUser.displayName||'Pengguna Journex')}</b><br>${esc(auth.currentUser.email)}</p><div class="card hero">${esc(a.name)} (${esc(a.currency)})<b>${fmt(modal+sum(trades))}</b></div><button class="wide" data-x="new">Buat akun trading</button><button class="alt wide" data-x="switch">Pindah akun trading</button><button class="del wide" data-x="out">Keluar</button>`;
+ if(v==='switch')h='<h1>Akun trading</h1>'+ids().map(i=>{const c=info1(i),t=all.filter(t=>(t.acc||'main')===i),bal=(c.modal||0)+t.reduce((s,t)=>s+(t.pl||0),0);return `<div class="card ${i===aktif?'hero':''}">${esc(c.name)}<br><b>${bal.toLocaleString('id-ID',{maximumFractionDigits:2})} ${esc(c.currency)}</b><br><small>${t.length} trade${i===aktif?', sedang aktif':''}</small><br><button data-x="use" data-id="${i}">Pakai</button> <button class="alt" data-x="edit" data-id="${i}">Edit</button> <button class="del" data-x="del" data-id="${i}">Hapus</button></div>`}).join('');
+ if(v==='form'){const lock=id&&all.some(t=>(t.acc||'main')===id);h=`<h1>${id?'Edit':'Buat'} akun trading</h1><label>Nama<input id="an" value="${esc(x.name)}" placeholder="Standard, Cent, Demo"></label><label>Mata uang<select id="ac" ${lock?'disabled':''}>${['USD','USC','IDR','EUR','GBP','JPY','AUD','SGD'].map(c=>`<option ${c===x.currency?'selected':''}>${c}</option>`).join('')}</select></label><label>Modal awal<input id="am" type="number" step="any" value="${x.modal||''}"></label><button data-x="save">Simpan</button> `}
+ P.innerHTML=h+kembali;if(!P.open)P.showModal()}
+$('#info').onclick=()=>dlg('info');
+$('#panel').onclick=e=>{const {x,id}=e.target.dataset;if(!x)return;const P=$('#panel');
+ if(x==='close')P.close();if(x==='info'||x==='switch')dlg(x);if(x==='new')dlg('form');if(x==='edit')dlg('form',id);if(x==='out'){P.close();A.signOut(auth)}
+ if(x==='use'){aktif=id;hari='';$('#form').reset();render();P.close()}
+ if(x==='del'){if(ids().length<2)return alert('Buat akun lain dulu. Minimal harus ada satu akun.');if(!confirm('Hapus akun ini beserta semua trade-nya? Tidak bisa dibatalkan.'))return;
+  all.filter(t=>(t.acc||'main')===id).forEach(t=>F.deleteDoc(ref(t.id)).catch(fail));accs[id]={...accs[id],deleted:true};simpan(id,{deleted:true});$('#form').reset();render();dlg('switch')}
+ if(x==='save'){const name=$('#an').value.trim();if(!name)return alert('Isi nama akun');const i=ubah||F.doc(F.collection(db,'users',uid,'accounts')).id,d={name,currency:$('#ac').value,modal:+$('#am').value||0};
+  accs[i]={...accs[i],...d};simpan(i,d);if(!ubah){aktif=i;$('#form').reset()}render();dlg('switch')}};
 function info(){const f=$('#form'),p=f.pair.value.toUpperCase().replace(/[^A-Z0-9]/g,''),c=akun().currency,acc=c==='USC'?'USD':c;
  return {f,p,c,acc,base:p.slice(0,3),quote:p.slice(3,6),pip:p.startsWith('XAU')?.1:p.startsWith('XAG')?.01:p.startsWith('BTC')?1:p.slice(3,6)==='JPY'?.01:.0001}}
 function kursLabel(){const {quote,base,acc}=info(),need=quote&&quote!==acc&&base!==acc;$('#kursL').hidden=!need;$('#kursL').firstChild.textContent=`Kurs 1 ${quote} = ? ${acc}`}
