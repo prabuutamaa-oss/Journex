@@ -22,7 +22,7 @@ A.onAuthStateChanged(auth,u=>{stop.forEach(f=>f());stop=[];trades=[];all=[];accs
   F.onSnapshot(F.doc(db,'users',uid),d=>{legacy=d.data()?.modal||0;render()},fail),
   F.onSnapshot(F.collection(db,'users',uid,'accounts'),s=>{accs=Object.fromEntries(s.docs.map(d=>[d.id,d.data()]));render()},fail)];});
 let cur='home',kat='',mine=[];
-function show(p){cur=p;const [sec,k]=p.split(':');kat=k||'';document.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==sec);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===sec));$('#back').hidden=p==='home';ana();scrollTo(0,0)}
+function show(p){cur=p;const [sec,k]=p.split(':');kat=k||'';document.querySelectorAll('[data-p]').forEach(e=>e.hidden=e.dataset.p!==sec);document.querySelectorAll('[data-go]').forEach(b=>b.classList.toggle('on',b.dataset.go===sec));$('#back').hidden=!k;if(editId&&p!=='add:edit')$('#form').reset();ana();scrollTo(0,0)}
 function go(p){if(p!==cur)history.pushState({p},'');show(p)}
 onpopstate=e=>{$('#panel').close();show(e.state?.p||'home')};
 $('#back').onclick=()=>history.state?history.back():show('home');
@@ -32,7 +32,7 @@ const ids=()=>{const a=[...new Set(['main',...Object.keys(accs)])].filter(i=>!ac
 const info1=i=>({name:'Utama',currency:'USD',modal:i==='main'?legacy:0,...accs[i]});
 const rate1=a=>a.length?(a.filter(t=>t.pl>0).length/a.length*100).toFixed(1)+'%':'-';
 const group=(a,key)=>{const g={};a.forEach(t=>(g[key(t)||'-']??=[]).push(t));return Object.entries(g).sort((x,y)=>sum(y[1])-sum(x[1]))};
-const KAT={pair:['Per pair',t=>t.pair],sesi:['Per sesi',t=>t.sesi],setup:['Per setup',t=>t.setup],emosi:['Per emosi',t=>t.mood],bulan:['Per bulan',t=>t.date.slice(0,7)]};
+const KAT={pair:['Per pair',t=>t.pair],sesi:['Per sesi',t=>t.sesi],setup:['Per setup',t=>t.setup],emosi:['Per emosi',t=>t.mood],jam:['Per jam entry',t=>t.jam&&t.jam.slice(0,2)+':00'],hari:['Per hari',t=>new Date(t.date+'T12:00').toLocaleDateString('id-ID',{weekday:'long'})],bulan:['Per bulan',t=>t.date.slice(0,7)]};
 function ana(){if(!KAT[kat]){const best=group(trades.filter(t=>t.sesi),t=>t.sesi)[0];
  $('#ana').innerHTML=(best&&sum(best[1])>0?`<div class="card hero">Sesi paling cuan<b>${esc(best[0])}</b>${usd(sum(best[1]))}</div>`:'')+Object.entries(KAT).map(([k,v])=>`<button class="alt wide" data-kat="${k}">${v[0]} ›</button>`).join('');return}
  $('#ana').innerHTML=`<h1>${KAT[kat][0]}</h1>`+(group(trades,KAT[kat][1]).map(([k,a])=>{const n=sum(a);return `<div class="card"><div class="row"><b>${esc(k)}</b><b class="${cls(n)}">${usd(n)}</b></div><small>${a.length} trade, menang ${a.filter(t=>t.pl>0).length}, kalah ${a.filter(t=>t.pl<0).length}, win rate ${rate1(a)}<br>Rata-rata ${usd(n/a.length)}, terbaik ${usd(Math.max(...a.map(t=>t.pl)))}, terburuk ${usd(Math.min(...a.map(t=>t.pl)))}</small></div>`}).join('')||'<p>Belum ada data.</p>')}
@@ -53,18 +53,18 @@ function render(){
 function cocok(t){if(!$('#kal').hidden)return hari?t.date===hari:t.date.startsWith(bulan);
  const m=$('#ft').value,a=$('#f1').value,b=$('#f2').value;if(m==='open')return t.pl==null;if(m==='range')return (!a||t.date>=a)&&(!b||t.date<=b);return m==='all'||t.date.startsWith(a)}
 function list(){const q=$('#cari').value.toLowerCase();
- $('#list').innerHTML=mine.filter(t=>`${t.pair} ${t.setup} ${t.note}`.toLowerCase().includes(q)&&cocok(t)).map(t=>`<div class="card"><div class="row"><b>${esc(t.pair)} ${esc(t.side)} ${esc(t.lot)}</b>${t.pl==null?'<span class="tag">On Progress</span>':`<b class="${cls(t.pl)}">${usd(t.pl)}</b>`}</div><small>${esc(t.date)}, ${esc(t.sesi||'tanpa sesi')}, ${esc(t.setup||'tanpa setup')}, ${esc(t.mood)}<br>Entry ${esc(t.entry||'-')}, SL ${esc(t.sl||'-')}, TP ${esc(t.tp||'-')}</small><p>${esc(t.note)}</p>${/^https?:/.test(t.shot)?`<a href="${esc(t.shot)}" target="_blank" rel="noopener">Lihat chart</a><br>`:''}<button class="alt" data-edit="${esc(t.id)}">${t.pl==null?'Isi hasil / ubah':'Ubah'}</button> <button class="del" data-del="${esc(t.id)}">Hapus</button></div>`).join('')||'<p>Tidak ada trade.</p>'}
+ $('#list').innerHTML=mine.filter(t=>`${t.pair} ${t.setup} ${t.note}`.toLowerCase().includes(q)&&cocok(t)).map(t=>`<div class="card"><div class="row"><b>${esc(t.pair)} ${esc(t.side)} ${esc(t.lot)}</b>${t.pl==null?'<span class="tag">On Progress</span>':`<b class="${cls(t.pl)}">${usd(t.pl)}</b>`}</div><small>${esc(t.date)} ${esc(t.jam)}, ${esc(t.sesi||'tanpa sesi')}, ${esc(t.setup||'tanpa setup')}, ${esc(t.mood)}<br>Entry ${esc(t.entry||'-')}, SL ${esc(t.sl||'-')}, TP ${esc(t.tp||'-')}</small><p>${esc(t.note)}</p>${/^https?:/.test(t.shot)?`<a href="${esc(t.shot)}" target="_blank" rel="noopener">Lihat chart</a><br>`:''}<button class="alt" data-edit="${esc(t.id)}">${t.pl==null?'Isi hasil / ubah':'Ubah'}</button> <button class="del" data-del="${esc(t.id)}">Hapus</button></div>`).join('')||'<p>Tidak ada trade.</p>'}
 $('#cari').oninput=list;
 $('#ft').onchange=()=>{const m=$('#ft').value,f=$('#f1');f.type={date:'date',month:'month',year:'number',range:'date'}[m]||'text';f.value=$('#f2').value='';f.placeholder=m==='year'?'2026':'';$('#f1L').hidden=m==='all'||m==='open';$('#f2L').hidden=m!=='range';list()};
 $('#f1').oninput=$('#f2').oninput=list;
 $('#list').onclick=e=>{const {edit,del}=e.target.dataset;if(del&&confirm('Hapus trade ini?'))F.deleteDoc(ref(del)).catch(fail);
- if(edit){const t=all.find(x=>x.id===edit);$('#form').reset();for(const el of $('#form').elements)if(el.name&&t[el.name]!=null)el.value=t[el.name];editId=edit;go('add')}};
-const clean=o=>{const t={};for(const k of 'acc sesi date pair side lot entry exit sl tp risk pl sesi setup mood shot note'.split(' '))t[k]=String(o[k]??'').slice(0,2000);t.pair=t.pair.toUpperCase().trim();t.risk=Number(t.risk)||0;t.pl=t.pl===''?null:Number(t.pl)||0;return t};
+ if(edit){const t=all.find(x=>x.id===edit);$('#form').reset();for(const el of $('#form').elements)if(el.name&&t[el.name]!=null)el.value=t[el.name];editId=edit;go('add:edit')}};
+const clean=o=>{const t={};for(const k of 'acc jam sesi date pair side lot entry exit sl tp risk pl jam sesi setup mood shot note'.split(' '))t[k]=String(o[k]??'').slice(0,2000);t.pair=t.pair.toUpperCase().trim();t.risk=Number(t.risk)||0;t.pl=t.pl===''?null:Number(t.pl)||0;return t};
 $('#form').onsubmit=e=>{e.preventDefault();const t=clean({...Object.fromEntries(new FormData(e.target)),acc:aktif}),a=akun(),bal=modal+sum(trades),day=mine.filter(x=>x.date===t.date&&x.id!==editId),loss=-day.reduce((s,x)=>s+(x.pl||0),0),w=[];
  if(a.maxRisk&&t.risk>bal*a.maxRisk/100)w.push('risiko per trade');if(a.maxDaily&&loss>0&&loss>=bal*a.maxDaily/100)w.push('batas rugi harian');if(a.maxTrades&&day.length>=a.maxTrades)w.push('jumlah trade per hari');
  if(w.length&&!confirm('Melanggar aturan: '+w.join(', ')+'. Tetap simpan?'))return;
- F.setDoc(editId?ref(editId):F.doc(col()),t).catch(fail);e.target.reset();go('list')};
-$('#form').onreset=()=>{editId=null;setTimeout(()=>{if(!editId){today();const u=new Date().getUTCHours();$('#form').sesi.value=u<7?'Asia':u<12?'London':u<16?'Overlap London-NY':u<21?'New York':'Sydney'}$('#hit').textContent='';kursLabel()})};
+ F.setDoc(editId?ref(editId):F.doc(col()),t).catch(fail);const lama=editId;e.target.reset();lama?history.back():go('list')};
+$('#form').onreset=()=>{editId=null;setTimeout(()=>{if(!editId){today();$('#form').jam.value=new Date().toTimeString().slice(0,5);isiSesi()}$('#hit').textContent='';kursLabel()})};
 const today=()=>$('#form').date.value=new Date().toLocaleDateString('sv');today();$('#form').reset();
 const simpan=(id,data)=>F.setDoc(F.doc(db,'users',uid,'accounts',id),data,{merge:true}).catch(fail);
 $('#simpanModal').onclick=()=>{simpan(aktif,{...info1(aktif),modal:+$('#modal').value||0});alert('Modal disimpan')};
@@ -119,3 +119,28 @@ function hitung(e){const {f,p,c,acc,base,quote,pip}=info(),k=$('#kontrak');
 $('#form').addEventListener('input',e=>{if(['pair','lot','entry','side','sl','tp'].includes(e.target.name)||['slpip','rr','kontrak','kurs'].includes(e.target.id)){
  if(!$('#kontrak').value&&e.target.name!=='pair'){const p=info().p;$('#kontrak').value=p.length<6?'':p.startsWith('XAU')?100:p.startsWith('XAG')?5000:p.startsWith('BTC')?1:100000}hitung(e)}});
 kursLabel();
+
+const SESI=[['Sydney','Australia/Sydney',7,16],['Asia','Asia/Tokyo',9,18],['London','Europe/London',8,17],['New York','America/New_York',8,17]];
+const FM={},zona=(d,z)=>{FM[z]??=new Intl.DateTimeFormat('en-US',{timeZone:z,weekday:'short',hour:'numeric',hourCycle:'h23'});const p=Object.fromEntries(FM[z].formatToParts(d).map(x=>[x.type,x.value]));return {d:p.weekday,h:+p.hour}};
+const pasar=d=>{const {d:w,h}=zona(d,'America/New_York');return !(w==='Sat'||w==='Sun'&&h<17||w==='Fri'&&h>=17)};
+const buka=(x,d)=>{const {h}=zona(d,x[1]);return pasar(d)&&h>=x[2]&&h<x[3]};
+function sesiDari(d){if(!pasar(d))return 'Market tutup';const [sy,as,lo,ny]=SESI.map(x=>buka(x,d));return lo&&ny?'Overlap London-NY':lo?'London':ny?'New York':as?'Asia':'Sydney'}
+function isiSesi(){const f=$('#form');if(f.date.value&&f.jam.value)f.sesi.value=sesiDari(new Date(f.date.value+'T'+f.jam.value))}
+$('#form').addEventListener('input',e=>{if(e.target.name==='date'||e.target.name==='jam')isiSesi()});
+const Q=9e5,berikut=(cek,now)=>{const awal=cek(now);for(let t=Math.ceil((+now+1)/Q)*Q,i=0;i<800;i++,t+=Q)if(cek(new Date(t))!==awal)return new Date(t)};
+const jm=d=>d.toLocaleTimeString('id-ID',{hour:'2-digit',minute:'2-digit'}),lagi=(d,now)=>{const m=Math.ceil((d-now)/6e4);return `${Math.floor(m/60)} j ${m%60} m`};
+let menit='';
+function waktu(){const now=new Date(),jam=now.toLocaleTimeString('id-ID'),aktifS=SESI.filter(x=>buka(x,now)).map(x=>x[0]);
+ const judul=pasar(now)?'Sesi sekarang: '+(aktifS.join(' + ')||'jeda antar sesi'):'Market forex tutup';
+ $('#sesiNow').innerHTML=`<small>${now.toLocaleDateString('id-ID',{weekday:'long',day:'numeric',month:'long'})}, ${jam}</small><br><b>${judul}</b><br><button class="alt" data-w>Jam & sesi forex ›</button>`;
+ $('#sesiForm').textContent=`${jam}. ${judul}`;
+ if(menit===jm(now))return;menit=jm(now);
+ const awal=new Date(now);awal.setHours(0,0,0,0);const nowI=Math.floor((now-awal)/18e5);
+ const bar=cek=>'<div class="bar">'+Array.from({length:48},(_,i)=>`<i class="${cek(new Date(+awal+i*18e5))?'o':''} ${i===nowI?'n':''}"></i>`).join('')+'</div>';
+ const kartu=(nama,cek)=>{const on=cek(now),ganti=berikut(cek,now);let mulai=on?now:ganti;const tutup=mulai&&berikut(cek,mulai);
+  return `<div class="card ${on?'hero':''}"><div class="row"><span><b style="display:inline;font-size:15px">${nama}</b></span><span>${on?'BUKA':'Tutup'}</span></div><small>${ganti?(on?'Tutup':'Buka')+' dalam '+lagi(ganti,now):''}${mulai&&tutup?`<br>${on?'Selesai':mulai.toLocaleDateString('id-ID',{weekday:'short'})+' '+jm(mulai)+' sampai'} ${jm(tutup)}`:''}</small>${bar(cek)}</div>`};
+ $('#waktu').innerHTML=`<div class="card"><b>${judul}</b><br><small>Waktu perangkat ${jm(now)} (${Intl.DateTimeFormat().resolvedOptions().timeZone}), UTC ${now.toISOString().slice(11,16)}<br>Grafik: 00.00 sampai 24.00 hari ini, garis merah = sekarang</small></div>`+
+  SESI.map(x=>kartu(x[0],d=>buka(x,d))).join('')+kartu('Overlap London-NY',d=>buka(SESI[2],d)&&buka(SESI[3],d))+kartu('Overlap Asia-London',d=>buka(SESI[1],d)&&buka(SESI[2],d))+kartu('Market forex (mingguan)',pasar)+
+  '<div class="card"><small>Jam sesi adalah perkiraan umum dan sudah mengikuti daylight saving. Hari libur dan jam khusus broker (termasuk emas) bisa berbeda. Overlap London-NY biasanya paling ramai.</small></div>'}
+$('#sesiNow').onclick=e=>{if('w' in e.target.dataset)go('waktu:info')};
+isiSesi();waktu();setInterval(waktu,1000);
