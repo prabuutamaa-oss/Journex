@@ -72,7 +72,7 @@ $('#simpanRule').onclick=()=>{simpan(aktif,{...info1(aktif),maxRisk:+$('#r1').va
 const kon=p=>p.length<6?0:p.startsWith('XAU')?100:p.startsWith('XAG')?5000:p.startsWith('BTC')?1:100000;
 const pipOf=p=>p.startsWith('XAU')?.1:p.startsWith('XAG')?.01:p.startsWith('BTC')?1:p.slice(3,6)==='JPY'?.01:.0001;
 function lot(){const p=$('#lp').value.toUpperCase().replace(/[^A-Z]/g,''),c=akun().currency,acc=c==='USC'?'USD':c,q=p.slice(3,6),need=p.length>=6&&q!==acc;$('#lkL').hidden=!need;$('#lkL').firstChild.textContent=`Kurs 1 ${q} = ? ${acc}`;
- const v=pipOf(p)*kon(p)*(need?+$('#lk').value:1)*(c==='USC'?100:1),d=+$('#pip').value*v;
+ const v=pipOf(p)*kon(p)*(need?+$('#lk').value:1),d=+$('#pip').value*v;
  $('#lot').textContent=d>0?'Lot disarankan: '+(Math.floor((modal+sum(trades))*$('#rp').value/100/d*100)/100).toFixed(2)+` (nilai pip ${fmt(v)} per lot)`:'Isi pair, stop loss, dan kurs bila diminta.'}
 ['lp','rp','pip','lk'].forEach(i=>$('#'+i).oninput=lot);
 function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
@@ -112,7 +112,7 @@ function hitung(e){const {f,p,c,acc,base,quote,pip}=info(),k=$('#kontrak');
  if(e.target.name==='pair')k.value=p.length<6?'':p.startsWith('XAU')?100:p.startsWith('XAG')?5000:p.startsWith('BTC')?1:100000;
  kursLabel();const en=+f.entry.value,d=+$('#slpip').value*pip,dir=f.side.value==='Sell'?-1:1,dec=pip<.001?5:pip<.1?3:2;
  if(en&&d){f.sl.value=(en-dir*d).toFixed(dec);f.tp.value=(en+dir*d*$('#rr').value).toFixed(dec)}
- const rate=quote===acc?1:base===acc?1/en:+$('#kurs').value,money=x=>Math.abs(en-x)*k.value*f.lot.value*rate*(c==='USC'?100:1);
+ const rate=quote===acc?1:base===acc?1/en:+$('#kurs').value,money=x=>Math.abs(en-x)*k.value*f.lot.value*rate;
  if(e.target.name==='risk')return;
  const ok=en&&+f.sl.value&&+f.lot.value&&+k.value&&rate>0&&isFinite(rate);f.risk.value=ok?money(+f.sl.value).toFixed(2):'';
  $('#hit').textContent=ok?`Potensi rugi ${fmt(money(+f.sl.value))}`+(+f.tp.value?`, potensi profit ${fmt(money(+f.tp.value))}`:''):'Isi pair, lot, entry, dan SL untuk menghitung risiko.'}
