@@ -187,5 +187,9 @@ $('#gmt').onchange=()=>{try{localStorage.setItem('gmt',$('#gmt').value)}catch{}j
 jamAtas();setInterval(jamAtas,1000);
 
 const boxUR=document.createElement('div');boxUR.className='grid';$('#stats').before(boxUR);
-function untung(){const k=(judul,a,c)=>`<div class="card"><small>${judul}</small><br><b class="${c}">${a.length} trade</b><br><small>Total <span class="${c}">${usd(sum(a))}</span><br>Rata-rata ${a.length?usd(sum(a)/a.length):'-'}<br>Terbesar ${a.length?usd(c==='up'?Math.max(...a.map(t=>t.pl)):Math.min(...a.map(t=>t.pl))):'-'}</small></div>`,impas=trades.filter(t=>t.pl===0).length;
+function untung(){$('#stats svg').closest('.card').after(btnKas,boxUR);const k=(judul,a,c)=>`<div class="card"><small>${judul}</small><br><b class="${c}">${a.length} trade</b><br><small>Total <span class="${c}">${usd(sum(a))}</span><br>Rata-rata ${a.length?usd(sum(a)/a.length):'-'}<br>Terbesar ${a.length?usd(c==='up'?Math.max(...a.map(t=>t.pl)):Math.min(...a.map(t=>t.pl))):'-'}</small></div>`,impas=trades.filter(t=>t.pl===0).length;
  boxUR.innerHTML=k('Trade untung',trades.filter(t=>t.pl>0),'up')+k('Trade rugi',trades.filter(t=>t.pl<0),'down')+(impas?`<small>Impas: ${impas} trade</small>`:'')}
+const btnKas=$('[data-kas]');
+jamBox.style.fontSize='12px';jamBox.style.whiteSpace='nowrap';
+for(const id of ['#jamWib','#jamGmt'])$(id).style.cssText='font-size:17px;font-variant-numeric:tabular-nums';
+$('#gmt').style.cssText='width:auto;margin:0;padding:2px;font-size:12px';
