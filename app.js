@@ -77,7 +77,7 @@ const kon=p=>p.length<6?0:p.startsWith('XAU')?100:p.startsWith('XAG')?5000:p.sta
 const pipOf=p=>p.startsWith('XAU')?.1:p.startsWith('XAG')?.01:p.startsWith('BTC')?1:p.slice(3,6)==='JPY'?.01:.0001;
 function lot(){const p=$('#lp').value.toUpperCase().replace(/[^A-Z]/g,''),c=akun().currency,acc=c==='USC'?'USD':c,q=p.slice(3,6),need=p.length>=6&&q!==acc;$('#lkL').hidden=!need;$('#lkL').firstChild.textContent=`Kurs 1 ${q} = ? ${acc}`;
  const v=pipOf(p)*kon(p)*(need?+$('#lk').value:1),d=+$('#pip').value*v;
- $('#lot').textContent=d>0?'Lot disarankan: '+(Math.floor((modal+sum(trades))*$('#rp').value/100/d*100)/100).toFixed(2)+` (nilai pip ${fmt(v)} per lot)`:'Isi pair, stop loss, dan kurs bila diminta.'}
+ $('#lot').textContent=d>0&&+$('#dana').value>0?'Lot disarankan: '+(Math.floor((+$('#dana').value)*$('#rp').value/100/d*100)/100).toFixed(2)+` (nilai pip ${fmt(v)} per lot)`:'Isi dana, pair, stop loss, dan kurs bila diminta.'}
 ['lp','rp','pip','lk'].forEach(i=>$('#'+i).oninput=lot);
 function save(name,text){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text]));a.download=name;a.click()}
 $('#backup').onclick=()=>save('backup-jurnal.json',JSON.stringify({trades:mine,kas:kas.filter(k=>k.acc===aktif)}));
@@ -193,3 +193,5 @@ const btnKas=$('[data-kas]');
 jamBox.style.fontSize='12px';jamBox.style.whiteSpace='nowrap';
 for(const id of ['#jamWib','#jamGmt'])$(id).style.cssText='font-size:17px;font-variant-numeric:tabular-nums';
 $('#gmt').style.cssText='width:auto;margin:0;padding:2px;font-size:12px';
+const danaL=document.createElement('label');danaL.innerHTML='Dana (mata uang akun aktif)<input id="dana" type="number" step="any" min="0" inputmode="decimal">';
+$('#lp').closest('label').before(danaL);$('#dana').oninput=lot;
