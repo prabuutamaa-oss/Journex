@@ -144,3 +144,12 @@ function waktu(){const now=new Date(),jam=now.toLocaleTimeString('id-ID'),aktifS
   '<div class="card"><small>Jam sesi adalah perkiraan umum dan sudah mengikuti daylight saving. Hari libur dan jam khusus broker (termasuk emas) bisa berbeda. Overlap London-NY biasanya paling ramai.</small></div>'}
 $('#sesiNow').onclick=e=>{if('w' in e.target.dataset)go('waktu:info')};
 isiSesi();waktu();setInterval(waktu,1000);
+
+const ket=document.createElement('small');$('#slpip').after(ket);ket.style.display='block';ket.style.marginBottom='8px';
+function poin(){const f=$('#form'),p=f.pair.value.toUpperCase().replace(/[^A-Z]/g,'');if(p.length<6){ket.textContent='';return}
+ const per=p.startsWith('XAU')||p.startsWith('BTC')?100:10,sl=+f.sl.value,en=+f.entry.value;
+ const pips=+$('#slpip').value||(sl&&en?Math.abs(en-sl)/pipOf(p):0),angka=n=>Math.round(n).toLocaleString('id-ID');
+ ket.textContent=pips?`${+pips.toFixed(1)} pip = ${angka(pips*per)} point, TP ${angka(pips*per*$('#rr').value)} point`:`1 pip = ${per} point`}
+$('#form').addEventListener('input',poin);
+$('#form').addEventListener('reset',()=>setTimeout(poin));
+$('#list').addEventListener('click',e=>{if(e.target.dataset.edit)setTimeout(poin)});
