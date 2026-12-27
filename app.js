@@ -49,7 +49,7 @@ function render(){
  <div class="card"><small>Grafik ekuitas</small><svg viewBox="0 0 300 120" preserveAspectRatio="none"><polyline points="${line}" fill="none" stroke="#5B8DEF" stroke-width="3"/></svg></div>
  <div class="grid">${box('Win rate',rate1(trades))}${box('Profit factor',gl?(sum(win)/gl).toFixed(2):'-')}${box('Trade selesai',trades.length)}${box('On Progress',mine.length-trades.length)}${box('Rata-rata R',rs.length?(rs.reduce((s,t)=>s+t.pl/t.risk,0)/rs.length).toFixed(2):'-')}${box('Drawdown terbesar',fmt(dd))}${box('Hari ini',usd(td))}${box('Bulan ini',usd(sum(trades.filter(t=>t.date.startsWith(now.slice(0,7))))))}</div>`+
  (a.maxDaily&&td<0&&-td>=(modal+net-td)*a.maxDaily/100?'<div class="card down"><b>Batas rugi harian tercapai. Berhenti trading hari ini.</b></div>':'')+(a.aturan?`<div class="card"><b>Aturan gue</b><p style="white-space:pre-line">${esc(a.aturan)}</p></div>`:'');
- kasRender();ana();list();kal();lot();}
+ untung();kasRender();ana();list();kal();lot();}
 function cocok(t){if(!$('#kal').hidden)return hari?t.date===hari:t.date.startsWith(bulan);
  const m=$('#ft').value,a=$('#f1').value,b=$('#f2').value;if(m==='open')return t.pl==null;if(m==='range'){const x=waktuT(t.date,t.jam);return (!a||x>=+new Date(a))&&(!b||x<=+new Date(b)+999)}if(m[0]==='h'){const x=waktuT(t.date,t.jam),n=Date.now();return x<=n&&x>=n-m.slice(1)*36e5}return m==='all'||t.date.startsWith(a)}
 function list(){const q=$('#cari').value.toLowerCase();
@@ -176,3 +176,16 @@ $('#kasList').onclick=e=>{const {ubah:u,hapus}=e.target.dataset;if(hapus&&confir
  if(u){const k=kas.find(x=>x.id===u),f=$('#kasForm');for(const n of ['type','amount','date','jam','note'])f[n].value=k[n]??'';kasId=u;scrollTo(0,0)}};
 document.querySelectorAll('[data-kas]').forEach(b=>b.onclick=()=>{$('#kasForm').reset();go('kas:uang')});
 $('#akunNama').title='Akun aktif';kasKosong();
+
+const jamBox=document.createElement('div');jamBox.style.cssText='font-size:11px;line-height:1.4;text-align:right';
+jamBox.innerHTML='<div>WIB <b id="jamWib"></b></div><div><select id="gmt" aria-label="Zona waktu kedua" style="width:auto;margin:0;padding:1px;font-size:11px"></select> <b id="jamGmt"></b></div>';
+$('#info').before(jamBox);$('#back').textContent='←';$('#back').setAttribute('aria-label','Kembali');$('#info').textContent='ⓘ';$('#info').setAttribute('aria-label','Informasi akun');$('#akunNama').style.cssText='flex:1;min-width:0;font-size:13px';
+$('#gmt').innerHTML=[-12,-11,-10,-9,-8,-7,-6,-5,-4,-3,-2,-1,0,1,2,3,3.5,4,4.5,5,5.5,5.75,6,7,8,9,9.5,10,11,12,13,14].map(n=>{const a=Math.abs(n),m=Math.round(a%1*60);return `<option value="${n}">GMT${n<0?'-':'+'}${Math.floor(a)}${m?':'+m:''}</option>`}).join('');
+try{$('#gmt').value=localStorage.getItem('gmt')??'0'}catch{$('#gmt').value='0'}
+function jamAtas(){const n=Date.now();$('#jamWib').textContent=new Date(n+7*36e5).toISOString().slice(11,19);$('#jamGmt').textContent=new Date(n+$('#gmt').value*36e5).toISOString().slice(11,19)}
+$('#gmt').onchange=()=>{try{localStorage.setItem('gmt',$('#gmt').value)}catch{}jamAtas()};
+jamAtas();setInterval(jamAtas,1000);
+
+const boxUR=document.createElement('div');boxUR.className='grid';$('#stats').before(boxUR);
+function untung(){const k=(judul,a,c)=>`<div class="card"><small>${judul}</small><br><b class="${c}">${a.length} trade</b><br><small>Total <span class="${c}">${usd(sum(a))}</span><br>Rata-rata ${a.length?usd(sum(a)/a.length):'-'}<br>Terbesar ${a.length?usd(c==='up'?Math.max(...a.map(t=>t.pl)):Math.min(...a.map(t=>t.pl))):'-'}</small></div>`,impas=trades.filter(t=>t.pl===0).length;
+ boxUR.innerHTML=k('Trade untung',trades.filter(t=>t.pl>0),'up')+k('Trade rugi',trades.filter(t=>t.pl<0),'down')+(impas?`<small>Impas: ${impas} trade</small>`:'')}
