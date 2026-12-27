@@ -38,7 +38,7 @@ function ana(){if(!KAT[kat]){const best=group(trades.filter(t=>t.sesi),t=>t.sesi
  $('#ana').innerHTML=`<h1>${KAT[kat][0]}</h1>`+(group(trades,KAT[kat][1]).map(([k,a])=>{const n=sum(a);return `<div class="card"><div class="row"><b>${esc(k)}</b><b class="${cls(n)}">${usd(n)}</b></div><small>${a.length} trade, menang ${a.filter(t=>t.pl>0).length}, kalah ${a.filter(t=>t.pl<0).length}, win rate ${rate1(a)}<br>Rata-rata ${usd(n/a.length)}, terbaik ${usd(Math.max(...a.map(t=>t.pl)))}, terburuk ${usd(Math.min(...a.map(t=>t.pl)))}</small></div>`}).join('')||'<p>Belum ada data.</p>')}
 $('#ana').onclick=e=>{const k=e.target.dataset.kat;if(k)go('stat:'+k)};
 function render(){
- if(!ids().includes(aktif))aktif=ids()[0];const a=akun();modal=a.modal||0;$('#modal').value=modal||'';
+ let p;try{p=localStorage.getItem('akun:'+uid)}catch{}p=p||aktif;aktif=ids().includes(p)?p:ids()[0];const a=akun();modal=a.modal||0;$('#modal').value=modal||'';
  mine=all.filter(t=>(t.acc||'main')===aktif);trades=mine.filter(t=>t.pl!=null);
  $('#akunNama').textContent=`${a.name} (${a.currency})`;['maxRisk','maxDaily','maxTrades','aturan'].forEach((k,i)=>$('#r'+(i+1)).value=a[k]||'');
  const net=sum(trades),win=trades.filter(t=>t.pl>0),gl=-sum(trades.filter(t=>t.pl<0));
@@ -99,12 +99,12 @@ function dlg(v,id=''){ubah=id;const a=akun(),x=id?info1(id):{},P=$('#panel'),kem
  P.innerHTML=h+kembali;if(!P.open)P.showModal()}
 $('#info').onclick=()=>dlg('info');
 $('#panel').onclick=e=>{const {x,id}=e.target.dataset;if(!x)return;const P=$('#panel');
- if(x==='close')P.close();if(x==='info'||x==='switch')dlg(x);if(x==='new')dlg('form');if(x==='edit')dlg('form',id);if(x==='out'){P.close();A.signOut(auth)}
- if(x==='use'){aktif=id;hari='';$('#form').reset();render();P.close()}
+ if(x==='close')P.close();if(x==='info'||x==='switch')dlg(x);if(x==='new')dlg('form');if(x==='edit')dlg('form',id);if(x==='out'&&confirm('Yakin ingin keluar dari akun?')){P.close();A.signOut(auth)}
+ if(x==='use'){if(id===aktif)return P.close();if(!confirm('Ganti ke akun trading '+info1(id).name+' ('+info1(id).currency+')?'))return;aktif=id;ingat();hari='';$('#form').reset();render();P.close()}
  if(x==='del'){if(ids().length<2)return alert('Buat akun lain dulu. Minimal harus ada satu akun.');if(!confirm('Hapus akun ini beserta semua trade-nya? Tidak bisa dibatalkan.'))return;
   all.filter(t=>(t.acc||'main')===id).forEach(t=>F.deleteDoc(ref(t.id)).catch(fail));accs[id]={...accs[id],deleted:true};simpan(id,{deleted:true});$('#form').reset();render();dlg('switch')}
  if(x==='save'){const name=$('#an').value.trim();if(!name)return alert('Isi nama akun');const i=ubah||F.doc(F.collection(db,'users',uid,'accounts')).id,d={name,currency:$('#ac').value,modal:+$('#am').value||0};
-  accs[i]={...accs[i],...d};simpan(i,d);if(!ubah){aktif=i;$('#form').reset()}render();dlg('switch')}};
+  accs[i]={...accs[i],...d};simpan(i,d);if(!ubah){aktif=i;ingat();$('#form').reset()}render();dlg('switch')}};
 function info(){const f=$('#form'),p=f.pair.value.toUpperCase().replace(/[^A-Z0-9]/g,''),c=akun().currency,acc=c==='USC'?'USD':c;
  return {f,p,c,acc,base:p.slice(0,3),quote:p.slice(3,6),pip:p.startsWith('XAU')?.1:p.startsWith('XAG')?.01:p.startsWith('BTC')?1:p.slice(3,6)==='JPY'?.01:.0001}}
 function kursLabel(){const {quote,base,acc}=info(),need=quote&&quote!==acc&&base!==acc;$('#kursL').hidden=!need;$('#kursL').firstChild.textContent=`Kurs 1 ${quote} = ? ${acc}`}
@@ -153,3 +153,5 @@ function poin(){const f=$('#form'),p=f.pair.value.toUpperCase().replace(/[^A-Z]/
 $('#form').addEventListener('input',poin);
 $('#form').addEventListener('reset',()=>setTimeout(poin));
 $('#list').addEventListener('click',e=>{if(e.target.dataset.edit)setTimeout(poin)});
+
+function ingat(){try{localStorage.setItem('akun:'+uid,aktif)}catch{}}
